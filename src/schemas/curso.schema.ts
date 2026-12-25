@@ -9,6 +9,7 @@ export const cursoSchema = z
       .regex(/^[A-Z0-9-]{2,20}$/, 'Use de 2 a 20 caracteres: letras, números o guiones'),
     nombre: z.string().trim().min(3, 'Mínimo 3 caracteres').max(150),
     descripcion: z.string().trim().max(2000).optional().or(z.literal('')),
+    certificado_periodo: z.string().trim().max(100).optional().or(z.literal('')),
     fecha_inicio: z.string().min(1, 'Requerido'),
     fecha_fin: z.string().min(1, 'Requerido'),
     horario: z.string().trim().max(120).optional().or(z.literal('')),

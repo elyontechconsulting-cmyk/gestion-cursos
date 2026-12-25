@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Save } from 'lucide-react';
+import { Download, Save } from 'lucide-react';
 import { useGuardarCalificaciones } from '@/hooks/useAcademico';
 import { Button, DataTable, EstadoBadge, Input, type Column } from '@/components/ui';
 import { ESTADOS_ACADEMICOS } from '@/lib/constants';
 import { notify } from '@/services/notify';
 import { cn } from '@/utils/cn';
-import type { NotaDetalle } from '@/types/database';
+import { descargarCertificado } from '@/services/certificado.service';
+import type { CursoResumen, NotaDetalle } from '@/types/database';
 
 type Edicion = { trabajo: string; examen: string };
 
@@ -21,7 +22,8 @@ function leerNota(v: string): number | null | undefined {
 
 const fmt = (n: number) => Number(n).toLocaleString('es-PE', { maximumFractionDigits: 2 });
 
-export function TabNotas({ notas, cargando, fetching, puedeRegistrar }: {
+export function TabNotas({ curso, notas, cargando, fetching, puedeRegistrar }: {
+  curso: CursoResumen;
   notas: NotaDetalle[];
   cargando: boolean;
   fetching: boolean;
@@ -29,6 +31,7 @@ export function TabNotas({ notas, cargando, fetching, puedeRegistrar }: {
 }) {
   const guardar = useGuardarCalificaciones();
   const [edicion, setEdicion] = useState<Record<string, Edicion>>({});
+  const [descargando, setDescargando] = useState<string | null>(null);
 
   useEffect(() => {
     setEdicion(Object.fromEntries(notas.map((n) => [n.inscripcion_id, { trabajo: aTexto(n.nota_trabajo), examen: aTexto(n.nota_examen) }])));
@@ -91,6 +94,17 @@ export function TabNotas({ notas, cargando, fetching, puedeRegistrar }: {
     );
   };
 
+  const descargar = async (nota: NotaDetalle) => {
+    setDescargando(nota.inscripcion_id);
+    try {
+      await descargarCertificado(curso, nota);
+    } catch (e) {
+      notify.error(e, 'No se pudo descargar el certificado');
+    } finally {
+      setDescargando(null);
+    }
+  };
+
   const columnas: Column<NotaDetalle>[] = [
     { key: 'est', header: 'Estudiante', cell: (n) => <div><p className="font-medium text-zinc-900 dark:text-zinc-100">{n.estudiante_nombre}</p><p className="text-xs text-zinc-500">{n.asistencias} asist. · {n.faltas} faltas · {n.sesiones_registradas}/{n.numero_sesiones} ses.</p></div> },
     { key: 'asis', header: 'Asistencia', align: 'center', cell: (n) => celdaConteo(n.asistencias, n.nota_asistencia) },
@@ -107,6 +121,22 @@ export function TabNotas({ notas, cargando, fetching, puedeRegistrar }: {
       },
     },
     { key: 'estado', header: 'Estado', cell: (n) => <EstadoBadge valor={n.estado_academico} etiquetas={ESTADOS_ACADEMICOS} /> },
+    {
+      key: 'cert', header: 'Certificado', align: 'right',
+      cell: (n) => (
+        <Button
+          size="sm"
+          variant="outline"
+          icon={<Download className="h-3.5 w-3.5" />}
+          loading={descargando === n.inscripcion_id}
+          disabled={n.estado_academico !== 'aprobado' || !curso.certificado_plantilla_path}
+          title={!curso.certificado_plantilla_path ? 'Suba la plantilla PDF en la ficha del curso' : n.estado_academico !== 'aprobado' ? 'Disponible solo para estudiantes aprobados' : 'Descargar certificado'}
+          onClick={() => descargar(n)}
+        >
+          PDF
+        </Button>
+      ),
+    },
   ];
 
   return (

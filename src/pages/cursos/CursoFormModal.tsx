@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { cursoSchema, type CursoInput } from '@/schemas/curso.schema';
@@ -13,13 +14,15 @@ import { sumarDias } from '@/utils/date';
 import type { CursoResumen } from '@/types/database';
 
 const vacio = (): CursoInput => ({
-  codigo: '', nombre: '', descripcion: '', fecha_inicio: hoyISO(), fecha_fin: sumarDias(hoyISO(), 30),
+  codigo: '', nombre: '', descripcion: '', certificado_periodo: '', fecha_inicio: hoyISO(), fecha_fin: sumarDias(hoyISO(), 30),
   horario: '', modalidad: 'presencial', costo: 0, cupos: 20, estado: 'programado',
   tutor_id: '', profesor_ids: [], numero_sesiones: 9, faltas_maximas: 3, nota_aprobatoria: 11,
 });
 
 export function CursoFormModal({ open, onClose, curso }: { open: boolean; onClose: () => void; curso?: CursoResumen | null }) {
   const guardar = useGuardarCurso();
+  const queryClient = useQueryClient();
+  const [plantilla, setPlantilla] = useState<File | null>(null);
   const { data: personal = [] } = usePersonal(open);
   const { data: profesores = [] } = useProfesoresOpciones(open);
   const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } = useForm<CursoInput>({
@@ -29,10 +32,12 @@ export function CursoFormModal({ open, onClose, curso }: { open: boolean; onClos
 
   useEffect(() => {
     if (!open) return;
+    setPlantilla(null);
     reset(
       curso
         ? {
             codigo: curso.codigo, nombre: curso.nombre, descripcion: curso.descripcion ?? '',
+            certificado_periodo: curso.certificado_periodo ?? '',
             fecha_inicio: curso.fecha_inicio, fecha_fin: curso.fecha_fin, horario: curso.horario ?? '',
             modalidad: curso.modalidad, costo: Number(curso.costo), cupos: curso.cupos, estado: curso.estado,
             tutor_id: curso.tutor_id ?? '', profesor_ids: curso.profesor_ids ?? [], numero_sesiones: curso.numero_sesiones,
@@ -44,7 +49,9 @@ export function CursoFormModal({ open, onClose, curso }: { open: boolean; onClos
 
   const onSubmit = async (input: CursoInput) => {
     try {
-      await guardar.mutateAsync({ id: curso?.id, input });
+      const guardado = await guardar.mutateAsync({ id: curso?.id, input });
+      if (plantilla) await import('@/api/cursos.api').then(({ cursosApi }) => cursosApi.subirPlantillaCertificado(guardado.id, plantilla));
+      await queryClient.invalidateQueries({ queryKey: ['cursos'] });
       notify.success(curso ? 'Curso actualizado' : 'Curso creado');
       onClose();
     } catch (e) {
@@ -74,6 +81,16 @@ export function CursoFormModal({ open, onClose, curso }: { open: boolean; onClos
         </Field>
         <Field label="Descripción" error={errors.descripcion?.message} className="sm:col-span-6">
           <Textarea {...register('descripcion')} />
+        </Field>
+        <Field label="Periodo del certificado" error={errors.certificado_periodo?.message} className="sm:col-span-3" hint="Ej. II o 2026-II">
+          <Input placeholder="Ej. II" {...register('certificado_periodo')} />
+        </Field>
+        <Field label="Plantilla PDF del certificado" className="sm:col-span-3" hint={curso?.certificado_plantilla_path ? 'Ya existe una plantilla. Seleccione otra para reemplazarla.' : 'Formato PDF con los datos marcados'}>
+          <Input
+            type="file"
+            accept="application/pdf,.pdf"
+            onChange={(e) => setPlantilla(e.target.files?.[0] ?? null)}
+          />
         </Field>
         <Field label="Fecha de inicio" required error={errors.fecha_inicio?.message} className="sm:col-span-3">
           <Input type="date" invalid={!!errors.fecha_inicio} {...register('fecha_inicio')} />

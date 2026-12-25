@@ -35,6 +35,8 @@ export interface Curso {
   codigo: string;
   nombre: string;
   descripcion: string | null;
+  certificado_plantilla_path: string | null;
+  certificado_periodo: string | null;
   fecha_inicio: string;
   fecha_fin: string;
   horario: string | null;

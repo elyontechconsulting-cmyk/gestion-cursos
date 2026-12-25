@@ -120,7 +120,7 @@ export default function RegistroAcademicoPage() {
 
       {tab === 'sesiones'
         ? <TabSesiones curso={curso} notas={notas.data ?? []} cargando={notas.isLoading} puedeRegistrar={puedeRegistrar} />
-        : <TabNotas notas={notas.data ?? []} cargando={notas.isLoading} fetching={notas.isFetching} puedeRegistrar={puedeRegistrar} />}
+        : <TabNotas curso={curso} notas={notas.data ?? []} cargando={notas.isLoading} fetching={notas.isFetching} puedeRegistrar={puedeRegistrar} />}
     </>
   );
 }

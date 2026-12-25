@@ -54,6 +54,21 @@ export const cursosApi = {
     return curso;
   },
 
+  async subirPlantillaCertificado(cursoId: string, archivo: File): Promise<void> {
+    if (archivo.type !== 'application/pdf' && !archivo.name.toLowerCase().endsWith('.pdf')) {
+      throw new Error('Seleccione un archivo PDF');
+    }
+    if (archivo.size > 10 * 1024 * 1024) throw new Error('El PDF no puede superar 10 MB');
+    const ruta = `${cursoId}/certificado.pdf`;
+    const subido = await supabase.storage.from('certificados').upload(ruta, archivo, {
+      cacheControl: '3600',
+      upsert: true,
+      contentType: 'application/pdf',
+    });
+    if (subido.error) throw subido.error;
+    unwrap(await supabase.from('cursos').update({ certificado_plantilla_path: ruta }).eq('id', cursoId));
+  },
+
   async guardarProfesores(cursoId: string, profesorIds: string[]): Promise<void> {
     unwrap(await supabase.rpc('fn_guardar_profesores_curso', { p_curso: cursoId, p_profesores: profesorIds }));
   },
@@ -97,6 +112,7 @@ export const cursosApi = {
       numero_sesiones: original.numero_sesiones,
       faltas_maximas: original.faltas_maximas,
       nota_aprobatoria: original.nota_aprobatoria,
+      certificado_periodo: original.certificado_periodo,
     };
     const curso: Curso = unwrap(await supabase.from('cursos').insert(copia).select().single());
     if (original.profesor_ids.length) await cursosApi.guardarProfesores(curso.id, original.profesor_ids);
